@@ -146,6 +146,11 @@
       api.key(code, 0);
       refreshHud();
     }));
+    const face = $('expression');
+    face.addEventListener('change', () => {
+      if (ready) api.expression(+face.value);
+      face.blur();
+    });
     gestureSelect.addEventListener('change', () => {
       if (ready) { api.play(+gestureSelect.value); refreshHud(); gestureSelect.blur(); }
     });
@@ -220,6 +225,12 @@
         if (e.code === 'Escape') document.activeElement.blur();
         return;
       }
+      const preset = ['KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN'].indexOf(e.code);
+      if (preset >= 0 && !e.repeat && api.expression(preset) === 0) {
+        face.selectedIndex = preset;
+        e.preventDefault();
+        return;
+      }
       const rk = CODE[e.code];
       if (!rk) return;
       if (tag === 'BUTTON' && e.code === 'Enter') return;
@@ -267,6 +278,7 @@
       gpuInfo: cw('gpu_info','string'), orbit: cw('orbit',null,['number','number']),
       pan: cw('pan',null,['number','number','number']), zoom: cw('zoom',null,['number']),
       key: cw('key',null,['number','number']), preset: cw('preset',null,['number']),
+      expression: cw('expression','number',['number']),
       clipCount: cw('clip_count','number'), clip: cw('clip','number'),
       clipName: cw('clip_name','string',['number']), play: cw('play','number',['number']),
       paused: cw('paused','number'), toggle: cw('toggle','number',['number']),
@@ -338,6 +350,7 @@
 
     ready = true;
     syncCanvasSize();
+    $('expression').disabled = api.expression(0) !== 0;
     const count = api.clipCount();
     for (let i=0;i<count;i++) gestureSelect.add(new Option(api.clipName(i),String(i)));
     if (!count) gestureSelect.add(new Option('静态模型'));

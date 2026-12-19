@@ -56,6 +56,11 @@ typedef struct LiveApp {
     const BodyPack *pk;
     Motion *m;                    /* NULL for static and baked packs */
     BakedPlayer baked;
+    struct {
+        int available, target, index[14];
+        double remaining;
+        float from[6], mix[6];
+    } expression;
     char static_reason[96];
     Pupil *pu;
     BodyFrame fr, full;           /* fr: active pose; full: lazily allocated if eye switches on */
@@ -76,6 +81,7 @@ typedef struct LiveApp {
 
 int live_app_init(LiveApp *a, const BodyPack *pk, int in_place, int auto_blinks,
                   double aspect, char *err, size_t errlen);
+int live_app_expression(LiveApp *a, int preset);
 int live_app_play_clip(LiveApp *a, int clip);
 int live_app_set_accessory(LiveApp *a, int index, int attach, const float *local,
                            int visible, int lock_fingers);

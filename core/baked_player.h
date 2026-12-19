@@ -112,6 +112,7 @@ static void baked_sample(LiveApp *a,BodyFrame *fr,double dt) {
         for (unsigned i=0;i<pk->n_chan;i++) x[i]+=t*(y[i]-x[i]);
         for (unsigned i=0;i<pk->n_bones;i++) baked_normalize(x+10*i+3);
     }
+    expression_apply(a,x+10*pk->n_bones);
     fr->hidden_meshes=0;
     for (int i=0;i<b->n_props;i++) {
         const AccessoryInstance *p=b->props+i;

@@ -187,6 +187,9 @@ EMSCRIPTEN_KEEPALIVE const char *liuying_web_gpu_info(void) { return g.gpu_info;
 EMSCRIPTEN_KEEPALIVE void liuying_web_orbit(float dx, float dy) { if (g.ready) live_app_orbit_delta(&g.app, dx, dy); }
 EMSCRIPTEN_KEEPALIVE void liuying_web_pan(float dx, float dy, int vh) { if (g.ready) live_app_pan_delta(&g.app, dx, dy, vh > 0 ? vh : 1); }
 EMSCRIPTEN_KEEPALIVE void liuying_web_zoom(float n) { if (g.ready) live_app_zoom_delta(&g.app, n); }
+EMSCRIPTEN_KEEPALIVE int liuying_web_expression(int preset) {
+    return g.ready ? live_app_expression(&g.app,preset) : -1;
+}
 EMSCRIPTEN_KEEPALIVE void liuying_web_key(int k, int shift) { if (g.ready) live_app_key(&g.app, k, shift); }
 EMSCRIPTEN_KEEPALIVE void liuying_web_preset(int i) { if (g.ready) live_app_preset(&g.app, i); }
 EMSCRIPTEN_KEEPALIVE void liuying_web_start(void) {

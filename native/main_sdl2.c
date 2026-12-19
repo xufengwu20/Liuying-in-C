@@ -188,6 +188,9 @@ int main(int argc, char **argv)
             case SDL_KEYDOWN:
                 if (!e.key.repeat) {
                     SDL_Keycode sym = e.key.keysym.sym;
+                    const char *keys="zxcvbn";
+                    const char *face=(sym>=SDLK_a && sym<=SDLK_z) ? strchr(keys,(int)sym) : NULL;
+                    if (face && !live_app_expression(&app,(int)(face-keys))) break;
                     if (sym >= SDLK_F5 && sym <= SDLK_F8) {
                         draw_gl_set_tier(gl, (RobinGpuTier)(ROBIN_GPU_ULTRA + (int)(sym - SDLK_F5)));
                         app.dirty = title_dirty = 1;

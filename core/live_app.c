@@ -48,6 +48,73 @@ static void live_place(LiveApp *a, BodyFrame *fr, int track_off) {
     if (track_off) for (int k = 0; k < 3; k++) a->off[k] = tm[k] - fr->arm_world[12 + k];
 }
 
+/* UTF-8 names, independent of pack order and compiler code page. */
+static const struct { const char *name; float weight[6]; } expressions[] = {
+    {"\xe5\x9b\xb0\xe3\x82\x8b", {0.00f, 0.00f, 0.00f, 0.46f, 0.00f, 0.36f}}, /* 困る */
+    {"\xe3\x81\xab\xe3\x81\x93\xe3\x82\x8a", {0.00f, 0.00f, 0.42f, 0.00f, 0.00f, 0.00f}}, /* にこり */
+    {"\xe6\x80\x92\xe3\x82\x8a", {0.00f, 0.76f, 0.00f, 0.00f, 0.00f, 0.00f}}, /* 怒り */
+    {"\xe4\xb8\x8a", {0.00f, 0.00f, 0.00f, 0.00f, 0.60f, 0.00f}}, /* 上 */
+    {"\xe7\xac\x91\xe3\x81\x84", {0.00f, 0.00f, 0.19f, 0.10f, 0.00f, 0.00f}}, /* 笑い */
+    {"\xe7\x9e\xb3\xe5\xb0\x8f", {0.00f, 0.00f, 0.00f, 0.00f, 0.10f, 0.00f}}, /* 瞳小 */
+    {"\xef\xbd\xb7\xef\xbe\x98\xef\xbd\xaf", {0.00f, 0.32f, 0.00f, 0.00f, 0.00f, 0.00f}}, /* ｷﾘｯ */
+    {"\xe3\x81\x98\xe3\x81\xa8\xe7\x9b\xae", {0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.59f}}, /* じと目 */
+    {"\xe3\x81\xb3\xe3\x81\xa3\xe3\x81\x8f\xe3\x82\x8a", {0.00f, 0.00f, 0.00f, 0.00f, 0.72f, 0.00f}}, /* びっくり */
+    {"\xe3\x81\x82", {0.00f, 0.00f, 0.14f, 0.00f, 0.00f, 0.00f}}, /* あ */
+    {"\xe5\x8f\xa3\xe6\xa8\xaa\xe7\xbc\xa9\xe3\x81\x92", {0.00f, 0.00f, 0.00f, 0.22f, 0.25f, 0.20f}}, /* 口横缩げ */
+    {"\xe5\x8f\xa3\xe8\xa7\x92\xe4\xb8\x8a\xe3\x81\x92", {0.00f, 0.00f, 0.65f, 0.16f, 0.00f, 0.00f}}, /* 口角上げ */
+    {"\xe5\x8f\xa3\xe8\xa7\x92\xe4\xb8\x8b\xe3\x81\x92", {0.00f, 0.38f, 0.00f, 0.00f, 0.72f, 0.35f}}, /* 口角下げ */
+    {"\xe7\x85\xa7\xe3\x82\x8c", {0.00f, 0.00f, 0.00f, 1.00f, 0.00f, 0.00f}}, /* 照れ */
+};
+#define EXPR_KEYS (sizeof expressions / sizeof expressions[0])
+#define EXPR_TIME 0.20
+
+static void expression_init(LiveApp *a) {
+    _Static_assert(EXPR_KEYS == sizeof a->expression.index / sizeof(int), "expression index size");
+    for (unsigned k=0;k<EXPR_KEYS;k++) {
+        unsigned i=0;
+        for (;i<a->pk->n_shapes;i++)
+            if (!strcmp(body_str(a->pk,a->pk->shapes[i].name),expressions[k].name)) break;
+        if (i==a->pk->n_shapes) return;
+        a->expression.index[k]=(int)i;
+    }
+    a->expression.available=1;
+    a->expression.mix[0]=1;
+}
+
+int live_app_expression(LiveApp *a,int preset) {
+    if (!a || !a->expression.available || (unsigned)preset>=6) return -1;
+    if (preset==a->expression.target) return 0;
+    memcpy(a->expression.from,a->expression.mix,sizeof a->expression.mix);
+    a->expression.target=preset;
+    a->expression.remaining=EXPR_TIME;
+    a->dirty=1;
+    return 0;
+}
+
+static void expression_step(LiveApp *a,double dt) {
+    if (a->expression.remaining<=0) return;
+    a->expression.remaining=fmax(0,a->expression.remaining-dt);
+    if (a->expression.remaining<1e-9) a->expression.remaining=0;
+    float t=(float)(1-a->expression.remaining/EXPR_TIME);
+    t=t*t*(3-2*t);
+    for (int j=0;j<6;j++)
+        a->expression.mix[j]=(1-t)*a->expression.from[j]+t*(j==a->expression.target);
+    a->dirty=a->repose=1;
+}
+
+/* Always start with fresh sampled channels, even while paused. */
+static void expression_apply(const LiveApp *a,float *sv) {
+    if (!a->expression.available || a->expression.mix[0]==1) return;
+    for (unsigned k=0;k<EXPR_KEYS;k++) {
+        int i=a->expression.index[k];
+        float base=sv[i], extra=0;
+        for (int j=1;j<6;j++)
+            if (expressions[k].weight[j]>0)
+                extra+=a->expression.mix[j]*fmaxf(0,expressions[k].weight[j]-base);
+        if (extra>0) sv[i]=fminf(base+extra,a->pk->shapes[i].slider_max);
+    }
+}
+
 #include "baked_player.h"
 
 static void frame_finish(const BodyPack *pk, BodyFrame *fr) { body_skin(pk, fr); body_attach_world(pk, fr); }
@@ -176,6 +243,7 @@ int live_app_init(LiveApp *a, const BodyPack *pk, int in_place, int auto_blinks,
     }
 
     if (!a->m && baked_init(a,err,errlen)) goto fail;
+    if (!a->m) expression_init(a);
     body_pose(pk, &fit); frame_finish(pk, &fit);
     DrawOrbit o = {0};
     if (draw_orbit_fit(pk, &fit, 1.0, &o) != 0) { set_err(err, errlen, "missing library camera or head bone"); goto fail; }
@@ -289,6 +357,7 @@ int live_app_step(LiveApp *a, double dt, double aspect) {
     if (!a || !a->pk) return 0;
     double clamped = r_clampd(dt, 0.0, 0.25);
     a->cam_t += clamped;
+    expression_step(a,clamped);
     int running=!a->paused && (a->m || (a->baked.clip>=0 && baked_last(&a->pk->clips[a->baked.clip])>0));
     if (!running && !a->dirty && !a->cam.easing) return 0;
 
