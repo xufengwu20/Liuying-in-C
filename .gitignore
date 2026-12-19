@@ -1,0 +1,27 @@
+build/
+__pycache__/
+*.pyc
+*.o
+*.obj
+*.exe
+*.out
+.DS_Store
+.vscode/
+web/robin.js
+web/robin.wasm
+user_bugs/
+*.bmp
+
+# 排除原版 Robin 大资源
+web/assets/robin.pack
+web/assets/look.side
+web/assets/manifest.json
+web/assets/textures/
+web/assets/textures_rtex/
+
+# 排除旧流萤测试包，只保留 liuying_runtime
+web/assets/liuying/
+web/assets/liuying_device/
+web/assets/liuying_device_fixed/
+web/assets/liuying_grip/
+web/assets/liuying_grip_fixed/

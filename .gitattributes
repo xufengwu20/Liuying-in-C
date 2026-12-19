@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+*.pack binary
+*.side binary
+*.webp binary
+*.rtex binary

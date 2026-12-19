@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Robin Live — Universal 3D Viewer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="canvas" aria-label="Robin 3D live viewport"></canvas>
+
+  <div id="hud">
+    <div class="pill">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="brand">Robin Live</span>
+      <span class="sep"></span>
+      <span id="fps-badge">-- FPS</span>
+      <span class="sep"></span>
+      <span id="tier-badge">Auto</span>
+    </div>
+    <div id="status-line">Initializing...</div>
+  </div>
+
+  <button id="drawer-toggle" type="button" aria-expanded="false" aria-controls="drawer">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Controls</span>
+  </button>
+
+  <aside id="drawer" class="collapsed" aria-label="Viewer controls">
+    <div class="drawer-scroll">
+      <section class="sec">
+        <div class="sec-hd"><span>Camera</span></div>
+        <div id="cam-presets" class="grid c4"></div>
+        <div id="cam-actions" class="grid c2"></div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-hd"><span>Moods</span><span>Keys 1–7</span></div>
+        <div id="mood-chips" class="chips"></div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-hd"><span>Gestures</span><span>← / →</span></div>
+        <div class="row">
+          <button class="btn icon" data-key="LEFT" title="Previous gesture">‹</button>
+          <select id="gesture-select" class="sel" aria-label="Select gesture"></select>
+          <button class="btn icon" data-key="RIGHT" title="Next gesture">›</button>
+        </div>
+        <div class="grid c2">
+          <button class="btn primary" id="btn-play-2s" title="Play gesture 2s (Enter/G)">Play (2s)</button>
+          <button class="btn" id="btn-play-hold" title="Play and hold (Shift+Enter)">Hold</button>
+        </div>
+        <div id="gesture-actions" class="grid c3"></div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-hd"><span>Face &amp; Switches</span></div>
+        <div id="switch-grid" class="grid c2"></div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-hd"><span>Graphics Quality</span></div>
+        <select id="tier-select" class="sel" aria-label="GPU quality tier">
+          <option value="0" selected>Auto (Recommended)</option>
+          <option value="1">Ultra (8× MSAA · 4K Shadow)</option>
+          <option value="2">High (4× MSAA · 2K Shadow)</option>
+          <option value="3">Medium (2× MSAA · 1K Shadow)</option>
+          <option value="4">Low (No MSAA · 512 Shadow)</option>
+        </select>
+        <div id="gpu-info" class="info-box">Detecting WebGL2 GPU...</div>
+      </section>
+
+      <section class="sec hint">
+        <strong>Desktop:</strong> Left-drag orbit · Right/Mid-drag pan · Wheel zoom.<br>
+        <strong>Touch:</strong> 1-finger orbit · 2-finger pinch zoom &amp; drag pan.
+      </section>
+    </div>
+  </aside>
+
+  <div id="loading" role="dialog" aria-live="polite" aria-label="Loading Robin Live">
+    <div class="card">
+      <div class="row"><span class="dot orb"></span><h1>Robin Live</h1></div>
+      <p class="sub">Universal WebAssembly + WebGL2 Renderer</p>
+      <div class="bar"><div id="progress-fill"></div></div>
+      <div class="meta"><span id="loading-stage">Checking WebGL2...</span><span id="progress-pct">0%</span></div>
+      <div class="meta"><span id="loading-bytes"></span></div>
+      <div id="loading-error"></div>
+    </div>
+  </div>
+
+  <script src="robin.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

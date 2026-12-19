@@ -1,0 +1,12 @@
+{
+  "name": "Robin Live — Universal 3D Viewer",
+  "short_name": "Robin Live",
+  "description": "Real-time 3D WebAssembly + WebGL2 live character viewer for Robin.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d14",
+  "theme_color": "#0b0d14",
+  "categories": ["entertainment", "graphics"]
+}
