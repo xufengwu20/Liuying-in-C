@@ -25,3 +25,8 @@ web/assets/liuying_device/
 web/assets/liuying_device_fixed/
 web/assets/liuying_grip/
 web/assets/liuying_grip_fixed/
+# Native texture cache, WebAssembly output and Pages staging
+*.rtex
+web/liuying.js
+web/liuying.wasm
+_site/

@@ -1,4 +1,4 @@
-name: Deploy Robin Universal Web to GitHub Pages
+name: Deploy Liuying WebGL2 to GitHub Pages
 
 on:
   push:
@@ -21,40 +21,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Emscripten SDK
         uses: mymindstorm/setup-emsdk@v14
         with:
-          version: latest
+          version: 4.0.20
 
-      - name: Build robin.js and robin.wasm
+      - name: Build and verify Liuying only
         run: |
-          chmod +x web/build_web.sh
-          ./web/build_web.sh
-
-      - name: Stage clean site bundle with cache-busting
-        run: |
-          VER="${GITHUB_SHA:0:8}"
-          rm -rf _site
-          mkdir -p _site
-          cp web/index.html web/style.css web/app.js web/manifest.webmanifest web/robin.js web/robin.wasm _site/
-          cp -r web/assets _site/assets
-          sed -i "s|href=\"style.css\"|href=\"style.css?v=${VER}\"|g; s|src=\"robin.js\"|src=\"robin.js?v=${VER}\"|g; s|src=\"app.js\"|src=\"app.js?v=${VER}\"|g; s|</head>|<script>window.__ROBIN_VER__='${VER}';</script>\n</head>|" _site/index.html
-          test -f _site/index.html
-          test -f _site/robin.js
-          test -f _site/robin.wasm
-          test -f _site/assets/robin.pack
-          test -f _site/assets/look.side
-          ls -lh _site/ _site/assets/
+          sh web/build_web.sh
+          cd build/pages
+          test -s assets/liuying_runtime/Liuying.pack
+          test -s assets/liuying_runtime/look.side
+          test -s assets/liuying_runtime/manifest.json
+          test -s liuying.wasm
+          if find . -type f | grep -Ei '\.(rtex|bmp|exe)$|robin\.pack'; then exit 1; fi
+          sed -i -E "s@(style.css|liuying.js|app.js)\"@\1?v=${GITHUB_SHA}\"@g" index.html
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
-          path: _site
+          path: build/pages
 
   deploy:
     name: Deploy to GitHub Pages

@@ -9,19 +9,9 @@
   );
   const TIERS = ['Auto', 'Ultra', 'High', 'Medium', 'Low'];
   const TIER_DPR = [2.0, 2.0, 2.0, 1.5, 1.0];
-  const TOGGLE_KEYS = new Set(['H', 'J', 'K', 'O', 'L', 'A', 'M', 'T', 'SPACE']);
-
-  const CAM_PRESETS = [['Full',0,'F1'], ['Waist',1,'F2'], ['Face',2,'F3'], ['Behind',3,'F4']];
-  const CAM_ACTIONS = [['Reset','R','R'], ['Follow Head','T','T','btn-follow']];
-  const MOODS = ['Calm', 'Warm', 'Cheerful', 'Serious', 'Urgent', 'Concerned', 'Surprised'];
-  const GESTURE_ACTIONS = [['Release','U','U'], ['Idle','I','I'], ['Stop','X','X']];
-  const SWITCHES = [
-    ['Look Cam','L','L','btn-look',1], ['Auto Blink','A','A','btn-auto-blink',1],
-    ['Blink Now','B','B'], ['Face Pose','F','F','btn-face'],
-    ['Mouth Test','M','M','btn-mouth'], ['Pause','SPACE','Spc','btn-pause'],
-    ['Skirt Hand','H','H','btn-sk-hand'], ['Skirt Arm','J','J','btn-sk-fore'],
-    ['Eye Squash','K','K','btn-eye-sq'], ['Eye Glance','O','O','btn-eye-gl'],
-  ];
+  const ROOT = 'assets/liuying_runtime/';
+  const CAM_PRESETS = [['全身',0,'F1'], ['半身',1,'F2'], ['面部',2,'F3'], ['背面',3,'F4']];
+  const CAM_ACTIONS = [['重置','R','R'], ['跟随头部','T','T']];
 
   const $ = (id) => document.getElementById(id);
   const canvas = $('canvas'), gestureSelect = $('gesture-select');
@@ -39,7 +29,7 @@
   const showError = (msg) => {
     $('loading-error').textContent = msg;
     $('loading-error').classList.add('visible');
-    $('loading-stage').textContent = 'Unable to start viewer';
+    $('loading-stage').textContent = '加载失败';
   };
   const fmtMB = (b) => `${(b / 1048576).toFixed(1)} MB`;
 
@@ -57,11 +47,8 @@
     CAM_PRESETS.forEach(([l, i, k]) => $('cam-presets').append(
       mkBtn(l, { title: `${l} (${k})`, onClick: () => { if (ready) { api.preset(i); refreshHud(); } } })
     ));
-    MOODS.forEach((l, i) => $('mood-chips').append(
-      mkBtn(`<span class="kbd">${i + 1}</span> ${l}`, { onClick: () => { if (ready) { api.mood(i); refreshHud(); } } })
-    ));
-    for (const [id, list] of [['cam-actions', CAM_ACTIONS], ['gesture-actions', GESTURE_ACTIONS], ['switch-grid', SWITCHES]])
-      list.forEach(([label, key, kbd, bid, active]) => $(id).append(mkBtn(label, { kbd, id: bid, active, dataset: { key } })));
+    CAM_ACTIONS.forEach(([label,key,kbd]) =>
+      $('cam-actions').append(mkBtn(label, { kbd, dataset:{key} })));
   }
 
   async function fetchBin(url, onBytes, retries = 3) {
@@ -98,15 +85,6 @@
     throw lastErr;
   }
 
-  function downscaleImg(img, maxDim) {
-    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-    const s = maxDim / Math.max(w, h);
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
-    c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
-    return c;
-  }
-
   function loadImgFromBlob(blob) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(blob), img = new Image();
@@ -139,50 +117,39 @@
     if (!ready) return;
     const fps = api.fps();
     $('fps-badge').textContent = fps > 0.5 ? `${Math.round(fps)} FPS` : '-- FPS';
-    const st = api.status();
-    if (!st) return;
-    $('status-line').textContent = st;
-    const low = st.toLowerCase();
-    const sync = (id, cond) => $(id)?.classList.toggle('active', !!cond);
-    sync('btn-look', low.includes('| look on'));
-    sync('btn-auto-blink', low.includes('| blinks auto'));
-    sync('btn-follow', low.includes('| follow on'));
-    sync('btn-mouth', low.includes('| mouth test'));
-    sync('btn-sk-hand', low.includes('skirt hand on'));
-    sync('btn-sk-fore', low.includes('forearm on'));
-    sync('btn-eye-sq', low.includes('eye squash on'));
-    sync('btn-eye-gl', low.includes('glance on'));
-    sync('btn-face', !low.includes('| face off'));
-    sync('btn-pause', low.includes('paused'));
-  }
-
-  function stepGesture(dir) {
-    const n = gestureSelect.options.length;
-    if (n > 0) gestureSelect.selectedIndex = (gestureSelect.selectedIndex + dir + n) % n;
+    const clip = api.clip(), frames = api.frames();
+    const single = frames <= 1;
+    if (single || api.paused()) $('fps-badge').textContent = single ? '静止' : '暂停';
+    if (clip >= 0) gestureSelect.selectedIndex = clip;
+    $('status-line').textContent = clip < 0 ? '静态模型' :
+      api.clipName(clip) + ' · ' + (api.frame()+1) + ' / ' + frames + (single ? ' · 单帧' : api.paused() ? ' · 已暂停' : '');
+    $('pause').disabled = single;
+    $('pause').textContent = !single && api.paused() ? '继续' : '暂停';
+    for (const key of ['1','2','3','T']) {
+      const btn=document.querySelector('[data-key="'+key+'"]');
+      const value=api.toggle(K[key]);
+      btn.disabled=value<0;
+      btn.classList.toggle('active',value===1);
+      btn.setAttribute('aria-pressed',String(value===1));
+    }
   }
 
   function bindControls() {
-    const setDrawer = (open) => { drawer.classList.toggle('collapsed', !open); drawerToggle.setAttribute('aria-expanded', String(open)); };
+    const setDrawer = (open) => { document.body.classList.toggle('controls-open',open); drawer.inert = !open; drawer.classList.toggle('collapsed', !open); drawerToggle.setAttribute('aria-expanded', String(open)); };
     drawerToggle.addEventListener('click', () => setDrawer(drawer.classList.contains('collapsed')));
-    if (window.innerWidth >= 1024) setDrawer(true);
+    setDrawer(window.innerWidth >= 1024);
 
     document.querySelectorAll('[data-key]').forEach((btn) => btn.addEventListener('click', () => {
       if (!ready) return;
       const k = btn.dataset.key, code = K[k];
       if (!code) return;
       api.key(code, 0);
-      if (k === 'LEFT' || k === 'RIGHT') stepGesture(k === 'RIGHT' ? 1 : -1);
-      if (TOGGLE_KEYS.has(k)) {
-        btn.classList.toggle('active');
-        if (k === 'J' && btn.classList.contains('active')) $('btn-sk-hand')?.classList.add('active');
-      }
       refreshHud();
     }));
-
-    gestureSelect.addEventListener('change', () => { if (ready) { api.selectGesture(+gestureSelect.value); refreshHud(); } });
-    $('btn-play-2s').addEventListener('click', () => { if (ready) { api.playGesture(0); refreshHud(); } });
-    $('btn-play-hold').addEventListener('click', () => { if (ready) { api.playGesture(1); refreshHud(); } });
-    tierSelect.addEventListener('change', () => { if (ready) { api.setTier(+tierSelect.value); syncCanvasSize(); refreshGpu(); } });
+    gestureSelect.addEventListener('change', () => {
+      if (ready) { api.play(+gestureSelect.value); refreshHud(); gestureSelect.blur(); }
+    });
+    tierSelect.addEventListener('change', () => { if (ready) { api.setTier(+tierSelect.value); syncCanvasSize(); refreshGpu(); tierSelect.blur(); } });
 
     /* Mouse: Left orbit, Right/Middle pan, Wheel zoom */
     let drag = 0, lx = 0, ly = 0;
@@ -255,9 +222,11 @@
       }
       const rk = CODE[e.code];
       if (!rk) return;
+      if (tag === 'BUTTON' && e.code === 'Enter') return;
       e.preventDefault();
+      if (e.repeat) return;
       api.key(rk, e.shiftKey ? 1 : 0);
-      if (rk === K.LEFT || rk === K.RIGHT) stepGesture(rk === K.RIGHT ? 1 : -1);
+
       refreshHud();
     });
   }
@@ -268,25 +237,25 @@
     if (!probe)
       return showError('WebGL2 is not available. Enable hardware acceleration or use a modern browser.');
     probe.getExtension('WEBGL_lose_context')?.loseContext();
-    if (typeof createRobinModule !== 'function')
-      return showError('robin.js failed to load. Build WebAssembly with build_web.sh first.');
-    const ver = window.__ROBIN_VER__ ? `?v=${encodeURIComponent(window.__ROBIN_VER__)}` : '';
-    setProgress(0.02, 'Loading WebAssembly runtime & manifest...', '');
+    if (typeof createLiuyingModule !== 'function')
+      return showError('liuying.js failed to load. Build WebAssembly with build_web.sh first.');
+    const ver = new URL(document.querySelector('script[src^="app.js"]').src).search;
+    setProgress(0.02, '正在加载 WebAssembly 和资源清单…', '');
 
     let manifest;
     try {
       [Module, manifest] = await Promise.all([
-        createRobinModule({
+        createLiuyingModule({
           canvas,
           locateFile: (p) => `${p}${ver}`,
-          print: (t) => console.log('[Robin]', t),
-          printErr: (t) => console.error('[Robin]', t),
+          print: (t) => console.log('[Liuying]', t),
+          printErr: (t) => console.error('[Liuying]', t),
         }),
-        fetch(`assets/manifest.json${ver}`).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+        fetch(`${ROOT}manifest.json${ver}`).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
       ]);
     } catch (err) { return showError(`Initialization failed: ${err.message}`); }
 
-    const cw = (fn, ret, args = []) => Module.cwrap(`robin_web_${fn}`, ret, args);
+    const cw = (fn, ret, args = []) => Module.cwrap(`liuying_web_${fn}`, ret, args);
     api = {
       init: cw('init','number',['number','number','number','number','number','number']),
       texCount: cw('tex_count','number'), texFile: cw('tex_file','string',['number']),
@@ -294,13 +263,15 @@
       uploadTexImg: cw('upload_tex_img','number',['number','number']),
       setContextLost: cw('set_context_lost',null,['number']),
       resize: cw('resize',null,['number','number']), setTier: cw('set_tier',null,['number']),
-      getTier: cw('get_tier','number'), maxDpr: Module._robin_web_max_dpr ? cw('max_dpr','number') : null,
+      getTier: cw('get_tier','number'), maxDpr: Module._liuying_web_max_dpr ? cw('max_dpr','number') : null,
       gpuInfo: cw('gpu_info','string'), orbit: cw('orbit',null,['number','number']),
       pan: cw('pan',null,['number','number','number']), zoom: cw('zoom',null,['number']),
       key: cw('key',null,['number','number']), preset: cw('preset',null,['number']),
-      mood: cw('mood',null,['number']), gestureCount: cw('gesture_count','number'),
-      gestureName: cw('gesture_name','string',['number']), selectGesture: cw('select_gesture',null,['number']),
-      playGesture: cw('play_gesture',null,['number']), status: cw('status','string'), fps: cw('fps','number'),
+      clipCount: cw('clip_count','number'), clip: cw('clip','number'),
+      clipName: cw('clip_name','string',['number']), play: cw('play','number',['number']),
+      paused: cw('paused','number'), toggle: cw('toggle','number',['number']),
+      frames: cw('frames','number'), frame: cw('frame','number'),
+      start: cw('start',null), fps: cw('fps','number'),
     };
 
     canvas.addEventListener('webglcontextlost', (e) => {
@@ -311,26 +282,28 @@
     });
     canvas.addEventListener('webglcontextrestored', () => { location.reload(); });
 
-    const packFile = manifest.pack?.file || 'robin.pack', sideFile = manifest.sidecar?.file || 'look.side';
+    const packFile = manifest.pack?.file || 'Liuying.pack', sideFile = manifest.sidecar?.file || 'look.side';
     const texMap = manifest.textures || {};
-    const texEntries = Object.entries(texMap);
-    const totalBytes = (manifest.pack?.bytes || 0) + (manifest.sidecar?.bytes || 0) +
-      texEntries.reduce((s, [, info]) => s + (info.webp_bytes || 0), 0) || 72 * 1048576;
+
+    const totalBytes = (manifest.pack?.bytes || 0) + (manifest.sidecar?.bytes || 0) || 1;
     let loaded = 0, packBytes, sideBytes;
     const onBytes = (n) => {
       loaded += n;
       setProgress(0.05 + Math.min(1, loaded / totalBytes) * 0.78,
-        'Downloading character pack...', `${fmtMB(loaded)} / ${fmtMB(totalBytes)}`);
+        '正在下载流萤模型…', `${fmtMB(loaded)} / ${fmtMB(totalBytes)}`);
     };
     try {
       [packBytes, sideBytes] = await Promise.all([
-        fetchBin(`assets/${packFile}`, onBytes), fetchBin(`assets/${sideFile}`, onBytes),
+        fetchBin(`${ROOT}${packFile}`, onBytes), fetchBin(`${ROOT}${sideFile}`, onBytes),
       ]);
     } catch (err) { return showError(`Asset download failed: ${err.message}`); }
 
-    setProgress(0.84, 'Initializing WebGL2 renderer & skeleton...', '');
+    setProgress(0.84, '正在初始化骨架和渲染器…', '');
+    document.body.classList.toggle('controls-open',window.innerWidth >= 1024);
     const initSize = syncCanvasSize();
     const packLen = packBytes.byteLength, sideLen = sideBytes.byteLength;
+    if (packLen !== manifest.pack.bytes || sideLen !== manifest.sidecar.bytes)
+      throw new Error('模型或 look.side 与资源清单不一致');
     const packPtr = Module._malloc(packLen), sidePtr = Module._malloc(sideLen);
     if (!packPtr || !sidePtr) {
       if (packPtr) Module._free(packPtr); if (sidePtr) Module._free(sidePtr);
@@ -344,44 +317,41 @@
 
     /* Stream & upload textures directly to WebGL2 (zero 2D canvas premultiply, zero WASM scratch RAM) */
     const nTex = api.texCount();
+    if (Object.keys(texMap).length !== nTex) throw new Error("纹理数量不匹配");
     let texOk = 0;
     for (let i = 0; i < nTex; i++) {
       const key = api.texFile(i), srgb = api.texIsSrgb(i);
-      const webpRel = texMap[key]?.webp || key.replace(/\.rtex$/i, '.webp');
-      setProgress(0.85 + (0.14 * (i + 1)) / Math.max(1, nTex), `Loading textures (${i + 1}/${nTex})...`, key);
+      const info = texMap[key];
+      if (!info || Number(info.srgb) !== srgb) throw new Error('纹理映射或色彩空间不匹配 ' + key);
+      setProgress(0.85 + 0.14*i/nTex, '载入纹理 ' + (i+1) + '/' + nTex, info.webp);
+      const bytes = await fetchBin(ROOT + info.webp + ver, () => {});
+      const img = await loadImgFromBlob(new Blob([bytes], { type:'image/webp' }));
+      if (img.naturalWidth !== info.width || img.naturalHeight !== info.height)
+        throw new Error('纹理尺寸不匹配 ' + key);
+      window.__liuyingUploadImg = img;
       try {
-        const bytes = await fetchBin(`assets/${webpRel}`, onBytes);
-        const img = await loadImgFromBlob(new Blob([bytes], { type: 'image/webp' }));
-        window.__robinUploadImg = img;
-        let urc = api.uploadTexImg(i, srgb);
-        if (urc !== 0 && Math.max(img.naturalWidth || 0, img.naturalHeight || 0) > 1024) {
-          const small = downscaleImg(img, 1024);
-          window.__robinUploadImg = small;
-          urc = api.uploadTexImg(i, srgb);
-          small.width = small.height = 0;
-        }
-        window.__robinUploadImg = null;
-        if (urc === 0) texOk++;
-        else console.error(`Texture GL upload failed (${key}, rc=${urc})`);
-      } catch (err) {
-        window.__robinUploadImg = null;
-        console.error(`Texture upload error (${key}):`, err);
-      }
+        if (api.uploadTexImg(i,srgb) !== 0) throw new Error('WebGL2 上传失败 ' + key);
+        texOk++;
+      } finally { window.__liuyingUploadImg = null; }
     }
     texStat = ` | ${texOk}/${nTex} tex`;
 
     ready = true;
     syncCanvasSize();
-    gestureSelect.innerHTML = Array.from({ length: api.gestureCount() }, (_, i) =>
-      `<option value="${i}">${api.gestureName(i) || `Gesture ${i + 1}`}</option>`
-    ).join('');
+    const count = api.clipCount();
+    for (let i=0;i<count;i++) gestureSelect.add(new Option(api.clipName(i),String(i)));
+    if (!count) gestureSelect.add(new Option('静态模型'));
+    gestureSelect.disabled = !count;
+    for (const key of ['LEFT','RIGHT','ENTER'])
+      document.querySelector('[data-key="'+key+'"]').disabled = count < (key==='ENTER'?1:2);
+    api.start();
     refreshGpu(); refreshHud(); bindControls();
     new ResizeObserver(syncCanvasSize).observe(canvas);
     window.addEventListener('resize', syncCanvasSize);
     setInterval(refreshHud, 250);
-    setProgress(1, 'Ready', '');
+    setProgress(1, '就绪', '');
     requestAnimationFrame(() => $('loading').classList.add('hidden'));
   }
 
-  window.addEventListener('DOMContentLoaded', boot);
+  window.addEventListener('DOMContentLoaded', () => boot().catch(err => showError(err.message)));
 })();
