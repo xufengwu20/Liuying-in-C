@@ -326,6 +326,26 @@ fail:
 /* ------------------------------------------------------------------------------------------ */
 /* Materials & slots */
 
+/* PMX materials have painted base colors but no packed lighting masks.
+   Linear key RGB + diffuse contrast, then shadow RGB ratios + cast strength. */
+static void liuying_light(const BodyPack *pk, uint32_t mi, MatCB *c) {
+    if (!pk->n_meshes || strcmp(body_str(pk,pk->meshes[0].name), u8"流萤3.0_mesh") ||
+        mat_tex(pk,mi,"_LightTex") >= 0) return;
+    static const struct { const char *name; float key[4], shade[4]; } profiles[] = {
+        { u8"头发", { 0.58f,0.47f,0.51f,0.60f }, { 0.62f,0.57f,0.71f,0.68f } },
+        { u8"脸", { 0.85f,0.60f,0.55f,0.10f }, { 0.72f,0.55f,0.60f,0.35f } },
+        { u8"皮肤", { 0.85f,0.60f,0.55f,0.24f }, { 0.72f,0.55f,0.60f,0.70f } },
+        { u8"眉毛+牙齿+舌头+口腔+眼白+眼睛", { 0.75f,0.67f,0.66f,0.05f }, { 0.76f,0.70f,0.78f,0.60f } },
+    };
+    const char *name = body_str(pk,pk->materials[mi].name);
+    for (size_t i=0; i<sizeof profiles/sizeof profiles[0]; ++i) {
+        if (strcmp(name,profiles[i].name)) continue;
+        memcpy(c->diffuse_light,profiles[i].key,sizeof c->diffuse_light);
+        memcpy(c->shade_ratio,profiles[i].shade,sizeof c->shade_ratio);
+        break;
+    }
+}
+
 static void mat_fill(const BodyPack *pk, uint32_t mi, MatCB *c) {
     static const float ONE[4] = {1,1,1,1}, ZERO[4] = {0,0,0,0}, RP[4] = {5,5,0,0};
     char nm[64];
@@ -361,6 +381,7 @@ static void mat_fill(const BodyPack *pk, uint32_t mi, MatCB *c) {
         c->mcp[z][2] = pf(pk, mi, zname(nm, "_MatCapUSpeed", z), 0.0f);
         c->mcp[z][3] = pf(pk, mi, zname(nm, "_MatCapVSpeed", z), 0.0f);
     }
+    liuying_light(pk,mi,c);
     memcpy(c->face_hl, c->shallow[0], sizeof c->face_hl);
 }
 
