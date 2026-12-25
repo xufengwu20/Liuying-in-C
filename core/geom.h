@@ -35,7 +35,7 @@ typedef struct MatCB {
     float color[4], f0[4], f1[4], f2[4];
     float shallow[5][4], shadow[5][4], spec[5][4], emis[5][4], outline[5][4];
     float p1[5][4], p2[5][4], mct[5][4], mcr[5][4], mcp[5][4];
-    float face_hl[4], diffuse_light[4], shade_ratio[4];
+    float face_hl[4], region[2][4];
 } MatCB;
 
 #ifndef __cplusplus
